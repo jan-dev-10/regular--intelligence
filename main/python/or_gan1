@@ -1,0 +1,90 @@
+from pathlib import Path
+import shutil
+import argparse
+
+# File extensions to folder names. Add or change categories as needed.
+CATEGORIES = {
+    "Images": {".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".bmp"},
+    "Documents": {".pdf", ".doc", ".docx", ".txt", ".rtf", ".odt"},
+    "Spreadsheets": {".csv", ".xls", ".xlsx", ".ods"},
+    "Presentations": {".ppt", ".pptx", ".odp"},
+    "Videos": {".mp4", ".mov", ".avi", ".mkv", ".webm"},
+    "Audio": {".mp3", ".wav", ".aac", ".flac", ".ogg"},
+    "Archives": {".zip", ".tar", ".gz", ".7z", ".rar"},
+    "Code": {".py", ".js", ".html", ".css", ".java", ".cpp", ".json"},
+}
+
+
+def category_for(file_path: Path) -> str:
+    """Return the destination folder name for a file."""
+    extension = file_path.suffix.lower()
+
+    for category, extensions in CATEGORIES.items():
+        if extension in extensions:
+            return category
+
+    return "Other"
+
+
+def unique_destination(destination: Path) -> Path:
+    """Avoid overwriting an existing file by adding a number to its name."""
+    if not destination.exists():
+        return destination
+
+    counter = 1
+    while True:
+        candidate = destination.with_name(
+            f"{destination.stem} ({counter}){destination.suffix}"
+        )
+        if not candidate.exists():
+            return candidate
+        counter += 1
+
+
+def organize_folder(folder: Path, dry_run: bool = True) -> None:
+    if not folder.exists() or not folder.is_dir():
+        raise ValueError(f"Not a folder: {folder}")
+
+    # Only organize files directly inside this folder, not its subfolders.
+    files = [item for item in folder.iterdir() if item.is_file()]
+
+    if not files:
+        print("No files found.")
+        return
+
+    for source in files:
+        category = category_for(source)
+        destination_folder = folder / category
+        destination = unique_destination(destination_folder / source.name)
+
+        if dry_run:
+            print(f"Would move: {source.name} -> {category}/{destination.name}")
+        else:
+            destination_folder.mkdir(exist_ok=True)
+            shutil.move(str(source), str(destination))
+            print(f"Moved: {source.name} -> {category}/{destination.name}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Sort files into folders based on their extensions."
+    )
+    parser.add_argument(
+        "folder",
+        type=Path,
+        help="sonion",
+    )
+    parser.add_argument(
+        "--apply",
+        action="store_true",
+        help="Actually move the files (without this, it only previews)",
+    )
+    args = parser.parse_args()
+
+    try:
+        organize_folder(args.folder, dry_run=not args.apply)
+    except (OSError, ValueError) as error:
+        print(f"Error: {error}")
+
+
+if __name__ ==
